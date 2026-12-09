@@ -129,9 +129,11 @@ def build_terminal_flanked_transcripts(
     genome_fasta_path: pathlib.Path,
     minimum_terminal_flank: int,
 ) -> tuple[list[dict], dict[str, str]]:
-    """Pad missing UTR context with genomic sequence at the transcript ends.
-    The yeast annotations can stop right at the CDS boundaries. Add only the
-    missing flank, keeping the spliced cDNA, so reads can span those boundaries.
+    """Add genomic flanks when a transcript is missing UTR sequence.
+
+    The yeast annotation can end right at the CDS boundaries, leaving no room
+    for reads that span a start or stop codon. Keep the spliced cDNA and extend
+    short UTRs toward minimum_terminal_flank, stopping at chromosome boundaries.
     """
     def read_sequences(path: pathlib.Path) -> dict[str, str]:
         with path.open() as handle:

@@ -18,6 +18,7 @@ from sklearn.metrics import (
 
 
 def expected_calibration_error(y_true, p, n_bins=15):
+    """Compare the mean score and positive rate in each probability bin."""
     y_true = np.asarray(y_true)
     p = np.asarray(p)
     bins = np.linspace(0.0, 1.0, n_bins + 1)
@@ -33,6 +34,7 @@ def expected_calibration_error(y_true, p, n_bins=15):
 
 
 def binary_metrics(y_true, p) -> dict[str, float]:
+    """Score candidate rows. The evaluator adds the 'candidate_' prefix."""
     y_true = np.asarray(y_true)
     p = np.asarray(p)
     pred = (p >= 0.5).astype(int)
@@ -47,11 +49,13 @@ def binary_metrics(y_true, p) -> dict[str, float]:
     try:
         out["auroc"] = roc_auc_score(y_true, p)
     except ValueError:
+        # AUROC needs both positive and negative labels.
         out["auroc"] = np.nan
     return {key: float(value) for key, value in out.items()}
 
 
 def offset_metrics(pred_read_df: pd.DataFrame) -> dict[str, float]:
+    """Score one chosen offset per read; q_true is the true offset's probability."""
     required = {"true_offset", "pred_offset", "true_frame", "pred_frame", "q_true"}
     missing = sorted(required - set(pred_read_df.columns))
     if missing:
@@ -59,6 +63,7 @@ def offset_metrics(pred_read_df: pd.DataFrame) -> dict[str, float]:
 
     exact = (pred_read_df["true_offset"] == pred_read_df["pred_offset"]).mean()
     within1 = (pred_read_df["true_offset"] - pred_read_df["pred_offset"]).abs().le(1).mean()
+    # An offset off by a multiple of three can still get the frame right.
     frame_acc = (pred_read_df["true_frame"] == pred_read_df["pred_frame"]).mean()
     nll = -np.log(np.clip(pred_read_df["q_true"], 1e-12, 1.0)).mean()
     return {

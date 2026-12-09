@@ -26,67 +26,67 @@ MISSING_INT = -1
 
 # One row per possible offset. Order must match CANDIDATE_SCHEMA below.
 CANDIDATE_COLUMNS = [
-    "read_id",  # Sample-prefixed read name; unique within the emitted dataset.
-    "sample_id",  # Sample/run identifier copied from the metadata table.
-    "study_id",  # Source study identifier copied from the metadata table.
-    "organism",  # Organism name copied from the metadata table.
-    "protocol",  # Ribosome-profiling protocol copied from the metadata table.
-    "nuclease",  # Nuclease/enzyme metadata for the library.
-    "library_method",  # Library preparation method metadata.
-    "library_name",  # Library name metadata.
-    "read_length",  # Query/read length in nucleotides.
-    "strand",  # Strand-aware read orientation, "+" or "-".
-    "contig",  # Reference sequence/chromosome containing the alignment, e.g 2L, 3R
-    "mapq",  # Alignment mapping quality.
-    "five_prime_pos",  # Strand-aware genomic coordinate of the read 5-prime end.
-    "three_prime_pos",  # Strand-aware genomic coordinate of the read 3-prime end.
-    "candidate_offset",  # Tested 5-prime-to-P-site offset in read-oriented bases.
-    "candidate_ref_pos",  # Genomic coordinate of the candidate P-site.
-    "candidate_frame",  # CDS frame at the candidate P-site, or -1 outside CDS.
-    "five_prime_frame",  # CDS frame at the read 5-prime end, or -1 outside CDS.
-    "three_prime_frame",  # CDS frame at the read 3-prime end, or -1 outside CDS.
-    "distance_to_cds_start",  # Candidate CDS-coordinate distance from CDS start.
-    "distance_to_cds_stop",  # Candidate distance to the final CDS base.
-    "cds_percentile",  # Candidate CDS position scaled from start 0.0 to end 1.0.
-    "transcript_id",  # Selected transcript overlapping the candidate P-site.
-    "gene_id",  # Gene ID for the selected candidate transcript.
-    "gene_name",  # Gene name for the selected candidate transcript.
-    "landmark",  # Candidate landmark label such as cds_start or stop-last-codon.
-    "five_prime_kmer",  # Strand-oriented k-mer centered on the read 5-prime end.
-    "three_prime_kmer",  # Strand-oriented k-mer centered on the read 3-prime end.
-    "candidate_site_kmer",  # Strand-oriented k-mer centered on the candidate P-site.
-    "candidate_p_codon",  # Strand-oriented codon starting at the candidate P-site.
-    "candidate_a_codon",  # Strand-oriented A-site codon one codon downstream.
-    "candidate_e_codon",  # Strand-oriented E-site codon one codon upstream.
-    "local_coverage_pm15",  # Mean read coverage in the local candidate window.
-    "local_5p_end_density",  # Count of 5-prime read ends in the local window.
-    "local_3p_end_density",  # Count of 3-prime read ends in the local window.
-    "label",  # Silver label: 1 winning landmark offset, 0 other offsets, else null.
-    "label_tier",  # Label provenance or ambiguity reason for the candidate row.
+    "read_id",  # {sample_id}|{BAM query_name}
+    "sample_id",
+    "study_id",
+    "organism",
+    "protocol",
+    "nuclease",
+    "library_method",
+    "library_name",
+    "read_length",
+    "strand",
+    "contig",
+    "mapq",
+    "five_prime_pos",  # Genomic coordinates, with ends taken in read orientation.
+    "three_prime_pos",
+    "candidate_offset",  # Bases from the read's 5-prime end to the P-site.
+    "candidate_ref_pos",
+    "candidate_frame",  # Frames are -1 outside a CDS.
+    "five_prime_frame",
+    "three_prime_frame",
+    "distance_to_cds_start",  # Distances follow the spliced CDS.
+    "distance_to_cds_stop",  # Distance to its final base, not the stop-codon start.
+    "cds_percentile",  # 0 at the CDS start, 1 at the final base.
+    "transcript_id",
+    "gene_id",
+    "gene_name",
+    "landmark",
+    "five_prime_kmer",  # All sequence features follow the read's strand.
+    "three_prime_kmer",
+    "candidate_site_kmer",
+    "candidate_p_codon",
+    "candidate_a_codon",
+    "candidate_e_codon",
+    "local_coverage_pm15",  # Mean coverage in the local window (default +/-15 nt).
+    "local_5p_end_density",
+    "local_3p_end_density",
+    "label",  # 1 for the silver offset, 0 for alternatives, null if unlabeled.
+    "label_tier",
 ]
 
 
 # The reads table also keeps reads without labels.
 READ_COLUMNS = [
-    "read_id",  # Unique read key: "{sample_id}|{BAM query_name}".
-    "sample_id",  # SRA run ID, for example SRR1039768.
-    "study_id",  # Study/project accession from sample table or RunInfo metadata.
-    "organism",  # Organism name attached to this run.
-    "protocol",  # Protocol label used for grouping, usually matching nuclease.
-    "nuclease",  # Inferred or explicit nuclease/library type for this run.
-    "library_method",  # Library selection/strategy from RunInfo or sample table.
-    "library_name",  # SRA library/sample name when available.
-    "read_length",  # Query/read length inferred from the BAM alignment.
-    "strand",  # Read alignment strand: '+' for forward, '-' for reverse.
-    "contig",  # Reference sequence/chromosome name where the read aligns.
-    "mapq",  # BAM mapping quality for this primary alignment.
-    "five_prime_pos",  # Strand-aware genomic coordinate of the read 5-prime end.
-    "three_prime_pos",  # Strand-aware genomic coordinate of the read 3-prime end.
-    "five_prime_frame",  # CDS frame at the read 5-prime end, or -1 outside CDS.
-    "three_prime_frame",  # CDS frame at the read 3-prime end, or -1 outside CDS.
-    "silver_offset",  # Winning candidate offset if exactly one landmark hit exists.
-    "silver_landmark",  # Landmark hit by silver_offset, or ambiguity/missing marker.
-    "label_tier",  # Per-read label status: labeled landmark, ambiguous, or empty.
+    "read_id",
+    "sample_id",
+    "study_id",
+    "organism",
+    "protocol",
+    "nuclease",
+    "library_method",
+    "library_name",
+    "read_length",
+    "strand",
+    "contig",
+    "mapq",
+    "five_prime_pos",
+    "three_prime_pos",
+    "five_prime_frame",
+    "three_prime_frame",
+    "silver_offset",  # Set only when exactly one offset hits a landmark.
+    "silver_landmark",
+    "label_tier",
 ]
 
 
@@ -193,13 +193,10 @@ class TranscriptModel:
     segments: list[CdsSegment]
 
     def __post_init__(self) -> None:
-        # Minus-strand transcripts run in the other direction.
-        if self.strand == "+":
-            self.segments.sort(key=lambda segment: segment.start)
-        else:
-            self.segments.sort(key=lambda segment: segment.start, reverse=True)
+        # Walk backwards through genomic positions for minus-strand transcripts.
+        self.segments.sort(key=lambda segment: segment.start, reverse=self.strand != "+")
 
-        # CDS bases before each segment.
+        # CDS bases before each segment, so we don't need a per-base lookup.
         self.prefix_lengths: list[int] = []
         total = 0
         for segment in self.segments:
@@ -218,7 +215,7 @@ class TranscriptModel:
         return None
 
     def landmark_for_coord(self, coord: int) -> str:
-        """Return a training landmark name for CDS start or stop-codon start."""
+        """Landmarks are the CDS start and the first base of its final codon."""
 
         if coord == 0:
             return "cds_start"
@@ -229,11 +226,7 @@ class TranscriptModel:
 
 @dataclasses.dataclass(frozen=True)
 class CdsAnnotation:
-    """Annotation returned for a single genomic position.
-
-    A position may not overlap any CDS; in that case the default values are used
-    and frame/distances are set to MISSING_INT.
-    """
+    """CDS info at one position. Defaults mean the position is outside a CDS."""
 
     transcript_id: str = ""
     gene_id: str = ""
@@ -246,7 +239,7 @@ class CdsAnnotation:
 
 
 class CdsIndex:
-    """Binned lookup from genomic coordinate to overlapping CDS annotations."""
+    """Group transcripts into genomic bins to speed up overlap queries."""
 
     def __init__(self, models: list[TranscriptModel], bin_size: int = 1000):
         self.models = models
@@ -254,8 +247,6 @@ class CdsIndex:
         self.bins: dict[str, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
         for model_idx, model in enumerate(models):
             for segment in model.segments:
-                # Store transcript IDs in every genomic bin touched by any CDS
-                # segment. Querying a position then checks only nearby models.
                 first_bin = segment.start // bin_size
                 last_bin = (segment.end - 1) // bin_size
                 for bin_id in range(first_bin, last_bin + 1):
@@ -271,8 +262,7 @@ class CdsIndex:
         annotations: list[CdsAnnotation] = []
         seen: set[int] = set()
         for model_idx in model_ids:
-            # A transcript can be inserted more than once if multiple CDS
-            # segments share this bin. Deduplicate before testing the position.
+            # Several segments from the same transcript can share a bin.
             if model_idx in seen:
                 continue
             seen.add(model_idx)
@@ -302,9 +292,8 @@ class CdsIndex:
             return CdsAnnotation()
 
         def rank(annotation: CdsAnnotation) -> tuple[int, int, int, str]:
-            # Prefer landmark hits because they create labels; otherwise prefer
-            # frame 0, then positions near CDS boundaries, then transcript ID
-            # for deterministic tie-breaking.
+            # Prefer landmarks, then frame 0, then nearby boundaries.
+            # Transcript ID breaks any remaining ties.
             landmark_rank = 0 if annotation.landmark else 1
             frame_rank = 0 if annotation.frame == 0 else 1
             boundary_distance = min(
@@ -339,6 +328,7 @@ class PositionCountIndex:
         prefix = self.prefix[contig]
         lo = bisect.bisect_left(positions, start)
         hi = bisect.bisect_left(positions, end)
+        # Leading zero in prefix makes this work when lo is the first position.
         return int(prefix[hi] - prefix[lo])
 
 
@@ -374,7 +364,7 @@ class CoverageIndex:
             self.coverages[contig] = np.asarray(coverages, dtype=np.int64)
 
     def _integral_at(self, contig: str, pos: int) -> int:
-        """Return integral coverage from coordinate 0 up to coordinate pos."""
+        """Area under the coverage curve from 0 to pos."""
 
         breaks = self.breaks.get(contig)
         if breaks is None or len(breaks) == 0:
@@ -388,7 +378,7 @@ class CoverageIndex:
         )
 
     def mean_coverage(self, contig: str, start: int, end: int) -> float:
-        """Average read coverage over [start, end), clamped away from negatives."""
+        """Mean coverage over [start, end), with start clamped to zero."""
 
         start = max(0, start)
         end = max(start + 1, end)
@@ -397,7 +387,7 @@ class CoverageIndex:
 
 
 def parse_attributes(raw: str) -> dict[str, str]:
-    """Parse the quoted key-value attribute field used by these GTF files."""
+    """Read key/value pairs such as gene_id "YAL001C" from a GTF field."""
 
     return {match.group(1): match.group(2) for match in re.finditer(r'(\S+) "([^"]*)"', raw)}
 
@@ -428,8 +418,7 @@ def parse_cds_index(gtf_path: pathlib.Path) -> CdsIndex:
                     "segments": [],
                 },
             )
-            # GTF coordinates are 1-based inclusive. Convert to the 0-based
-            # half-open convention used by pysam and the rest of this module.
+            # GTF is 1-based inclusive; pysam uses 0-based half-open intervals.
             row["segments"].append(CdsSegment(int(fields[3]) - 1, int(fields[4])))
 
     # TranscriptModel sorts the segments by strand.
@@ -449,8 +438,6 @@ def parse_cds_index(gtf_path: pathlib.Path) -> CdsIndex:
 
 
 def read_sample_table(path: pathlib.Path) -> list[dict[str, str]]:
-    """Read the tab-delimited run table that drives batch extraction."""
-
     with path.open(newline="") as handle:
         return [dict(row) for row in csv.DictReader(handle, delimiter="\t")]
 
@@ -471,7 +458,7 @@ def load_runinfo(metadata_dir: pathlib.Path) -> dict[str, dict[str, str]]:
 
 
 def infer_nuclease(study_id: str, library_name: str, library_selection: str) -> str:
-    """Best-effort protocol/nuclease label for known p-site offset prediction studies."""
+    """Fill in missing protocol labels for the studies in this dataset."""
 
     lower_name = library_name.lower()
     lower_selection = library_selection.lower()
@@ -509,8 +496,7 @@ def sample_contexts(
             or row.get("library_method")
             or "unknown"
         )
-        # Prefer explicit sample-table fields, then fall back to study-specific
-        # inference from SRA metadata.
+        # Use the sample table's nuclease if supplied; infer it otherwise.
         nuclease = row.get("nuclease") or infer_nuclease(
             study_id,
             library_name,
@@ -542,8 +528,6 @@ def parse_offsets(raw: str) -> tuple[int, ...]:
 
 
 def ensure_fasta_index(fasta_path: pathlib.Path) -> None:
-    """Create genome.fa.fai when pysam needs random access and no index exists."""
-
     if not pathlib.Path(str(fasta_path) + ".fai").exists():
         pysam.faidx(str(fasta_path))
 
@@ -630,7 +614,8 @@ def reference_pos_for_candidate(read: pysam.AlignedSegment, offset: int) -> int:
     if ref_pos is not None:
         return int(ref_pos)
 
-    # Inserted/clipped bases: use the nearest base that actually aligned.
+    # Insertions and soft clips have no reference position. Search nearby bases,
+    # checking towards the read's 3-prime end first when distances tie.
     for step in range(1, query_len + 1):
         next_qpos = qpos + direction * step
         if 0 <= next_qpos < query_len and query_to_ref.get(next_qpos) is not None:
@@ -673,8 +658,6 @@ def build_density_indexes(
             usable_reads += 1
             contig = read.reference_name
             five_prime_pos, three_prime_pos, _strand = five_three_prime_positions(read)
-            # End-density features count strand-aware read ends near a candidate
-            # site. Coverage features count every base overlapped by a read.
             five_prime_by_contig[contig][five_prime_pos] += 1
             three_prime_by_contig[contig][three_prime_pos] += 1
             diff_by_contig[contig][int(read.reference_start)] += 1
@@ -725,8 +708,6 @@ class ParquetSink:
         self.rows = []
 
     def close(self) -> None:
-        """Flush and close the writer; remove empty files left by no-row sinks."""
-
         self.flush()
         if self.writer is not None:
             self.writer.close()
@@ -779,16 +760,12 @@ def candidate_rows_for_read(
     rows: list[dict[str, object]] = []
     positive_offsets: dict[int, str] = {}
     for offset in offsets:
-        # p_pos is the candidate P-site coordinate for this offset. A-site and
-        # E-site codons are one codon downstream/upstream in transcript
-        # orientation, which flips sign on the minus strand.
+        # A and E sites are one codon away, following the transcript's strand.
         p_pos = reference_pos_for_candidate(read, offset)
         a_pos = p_pos + 3 if strand == "+" else p_pos - 3
         e_pos = p_pos - 3 if strand == "+" else p_pos + 3
         annotation = cds_index.best_annotation(contig, p_pos)
 
-        # A candidate is "positive" only when it lands exactly on a known CDS
-        # landmark and the landmark is in coding frame 0.
         if annotation.landmark and annotation.frame == 0:
             positive_offsets[offset] = annotation.landmark
         rows.append(
@@ -804,8 +781,6 @@ def candidate_rows_for_read(
                 "gene_id": annotation.gene_id,
                 "gene_name": annotation.gene_name,
                 "landmark": annotation.landmark,
-                # Sequence features use strand-oriented sequence, so the same
-                # column is comparable across plus- and minus-strand reads.
                 "five_prime_kmer": centered_kmer(fasta, contig, five_prime_pos, strand, kmer_radius),
                 "three_prime_kmer": centered_kmer(
                     fasta,
@@ -818,8 +793,6 @@ def candidate_rows_for_read(
                 "candidate_p_codon": codon_from_first_base(fasta, contig, p_pos, strand),
                 "candidate_a_codon": codon_from_first_base(fasta, contig, a_pos, strand),
                 "candidate_e_codon": codon_from_first_base(fasta, contig, e_pos, strand),
-                # Local density features summarize the pileup around the
-                # candidate site in the same window for every offset.
                 "local_coverage_pm15": float(
                     coverage_index.mean_coverage(
                         contig,
@@ -847,23 +820,18 @@ def candidate_rows_for_read(
         )
 
     if len(positive_offsets) == 1:
-        # Tier 1 silver label: exactly one candidate offset explains a CDS
-        # start/stop landmark. The winning offset is positive and all other
-        # offsets for this read are negatives.
+        # Only use a silver label when exactly one offset hits a landmark.
         silver_offset, silver_landmark = next(iter(positive_offsets.items()))
         for row in rows:
             row["label"] = 1 if row["candidate_offset"] == silver_offset else 0
             row["label_tier"] = "start_stop_landmark"
     elif len(positive_offsets) > 1:
-        # Multiple landmark-compatible offsets make the read unusable as a
-        # single-positive training example, but we still count it in the summary.
+        # Keep ambiguous reads in the summary, but leave their labels unset.
         silver_offset = MISSING_INT
         silver_landmark = "ambiguous_landmark"
         for row in rows:
             row["label_tier"] = "ambiguous_landmark"
     else:
-        # Most reads do not cross a CDS start/stop landmark at any candidate
-        # offset. They stay unlabeled in the read table.
         silver_offset = MISSING_INT
         silver_landmark = ""
 
@@ -888,7 +856,7 @@ def extract_sample(
     kmer_radius: int,
     local_window: int,
 ) -> dict[str, object]:
-    """Extract all p-site offset prediction features for one sample/BAM."""
+    """Extract candidate features and silver labels from one sample's BAM."""
 
     gtf_path = ref_dir / "annotation.gtf"
     fasta_path = ref_dir / "genome.fa"
@@ -939,9 +907,6 @@ def extract_sample(
             if max_reads is not None and processed_reads >= max_reads:
                 break
 
-            # Second BAM pass: emit one read row and one candidate row per
-            # requested offset. With default offsets 8-20, that is 13 candidate
-            # rows per processed read before output-mode filtering.
             rows, read_row = candidate_rows_for_read(
                 read,
                 context,
@@ -960,15 +925,11 @@ def extract_sample(
                 labeled_reads += 1
                 landmark_rows += len(rows)
                 if landmark_sink is not None:
-                    # In "labeled" mode, only these labeled landmark candidate
-                    # rows are written to the candidate-feature table.
                     landmark_sink.append(rows)
             elif read_row["label_tier"] == "ambiguous_landmark":
                 ambiguous_reads += 1
 
             if candidate_sink is not None:
-                # In "all" or "both" mode, every candidate row for every
-                # processed read is written.
                 candidate_sink.append(rows)
             read_sink.append([read_row])
 
@@ -977,7 +938,6 @@ def extract_sample(
             sink.close()
     fasta.close()
 
-    # This summary row becomes tables/feature_summary.tsv.
     return {
         "sample_id": context.sample_id,
         "study_id": context.study_id,
@@ -998,7 +958,7 @@ def extract_sample(
 
 
 def combine_parquet_files(paths: list[pathlib.Path], output_path: pathlib.Path) -> str:
-    """Concatenate existing per-sample Parquet files into one combined file."""
+    """Combine sample tables, skipping files that weren't written."""
 
     existing_paths = [path for path in paths if path.exists()]
     if not existing_paths:
@@ -1010,7 +970,6 @@ def combine_parquet_files(paths: list[pathlib.Path], output_path: pathlib.Path) 
         for path in existing_paths:
             table = pq.read_table(path)
             if writer is None:
-                # Use the first table's schema as the combined output schema.
                 writer = pq.ParquetWriter(
                     output_path,
                     table.schema,
@@ -1064,8 +1023,6 @@ def main(argv: list[str] | None = None) -> int:
 
     summaries: list[dict[str, object]] = []
     for context in contexts:
-        # The aligner stage writes one coordinate-sorted BAM per SRA run using
-        # this fixed naming convention.
         bam_path = args.align_dir / f"{context.sample_id}.Aligned.sortedByCoord.out.bam"
         if not bam_path.exists():
             print(f"missing BAM for {context.sample_id}: {bam_path}")
@@ -1088,16 +1045,12 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     if summaries:
-        # The summary is small and human-readable; it records row counts and
-        # paths for every sample that was actually processed.
         summary_path = args.outdir / "tables" / "feature_summary.tsv"
         summary_path.parent.mkdir(parents=True, exist_ok=True)
         pd.DataFrame(summaries).to_csv(summary_path, sep="\t", index=False)
         print(f"wrote {summary_path}")
         if not args.skip_combined:
-            # Combined outputs are convenient for downstream splitting/training.
-            # Empty path fields are skipped, which is why labeled mode combines
-            # landmarks and reads but not all candidates.
+            # A blank path means that output mode didn't write this table.
             landmark_paths = [
                 pathlib.Path(str(row["landmark_path"]))
                 for row in summaries
