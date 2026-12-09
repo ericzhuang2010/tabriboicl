@@ -12,43 +12,12 @@ from sklearn.metrics import (
 )
 
 
-# Metric glossary:
-#
-# read-level cares about the final chosen answer per read.
-# candidate-level cares about the quality/calibration/ranking of all candidate scores.
-#
-# offset_metrics(pred_read_df) returns read-level offset metrics:
-# - exact_offset_accuracy: fraction of reads where pred_offset exactly equals
-#   true_offset.
-# - within_1nt_accuracy: fraction of reads where pred_offset is within one
-#   nucleotide of true_offset.
-# - frame_accuracy: fraction of reads where pred_frame equals true_frame.
-#   This can be correct even when the exact offset is wrong by a multiple of
-#   three nucleotides.
-# - read_level_nll: negative log likelihood of the true read-level offset,
-#   computed from q_true (the probability assigned to the true candidate).
-#
-# binary_metrics(y_true, p) returns candidate-level binary classification
-# metrics before naming prefixes are applied:
-# - accuracy: fraction of candidate rows whose thresholded prediction
-#   (p >= 0.5) matches the binary label.
-# - balanced_accuracy: mean of sensitivity and specificity after thresholding
-#   at p >= 0.5; useful when positive candidate rows are rare.
-# - auprc: area under the precision-recall curve using raw probabilities.
-# - brier: mean squared error between the binary labels and probabilities.
-# - nll: binary negative log likelihood / cross entropy.
-# - ece: expected calibration error; lower means predicted probabilities better
-#   match observed positive rates across probability bins.
-# - auroc: area under the ROC curve using raw probabilities. This is NaN when
-#   the labels contain only one class.
-#
-# evaluation.evaluate_candidate_predictions() prefixes binary_metrics outputs
-# with "candidate_": for example, auprc becomes candidate_auprc. It also adds
-# reads, the number of evaluated read IDs, and candidate_rows, the number of
-# candidate rows included in the candidate-level evaluation.
+# Read metrics use the chosen offset. Binary metrics use all candidate rows;
+# evaluation.py adds the "candidate_" prefix to those names.
+# Frame accuracy can still be right when an offset is off by 3, 6, etc.
 
 
-def expected_calibration_error(y_true, p, n_bins: int = 15) -> float:
+def expected_calibration_error(y_true, p, n_bins=15):
     y_true = np.asarray(y_true)
     p = np.asarray(p)
     bins = np.linspace(0.0, 1.0, n_bins + 1)
@@ -109,8 +78,5 @@ def entropy_by_read(candidate_df: pd.DataFrame) -> pd.DataFrame:
     out = candidate_df[["read_id", "p_offset"]].copy()
     q = out["p_offset"].clip(1e-12, 1.0)
     out["entropy_term"] = -q * np.log(q)
-    return (
-        out.groupby("read_id", as_index=False)["entropy_term"]
-        .sum()
-        .rename(columns={"entropy_term": "offset_entropy"})
-    )
+    totals = out.groupby("read_id", as_index=False)["entropy_term"].sum()
+    return totals.rename(columns={"entropy_term": "offset_entropy"})

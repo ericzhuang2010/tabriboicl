@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize p-site offset prediction external-tool within-sample outputs."""
+"""Collect status files from the external tools' within-sample runs."""
 
 from __future__ import annotations
 

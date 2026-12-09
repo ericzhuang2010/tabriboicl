@@ -129,13 +129,9 @@ def build_terminal_flanked_transcripts(
     genome_fasta_path: pathlib.Path,
     minimum_terminal_flank: int,
 ) -> tuple[list[dict], dict[str, str]]:
-    """Add genomic terminal sequence when an annotated transcript lacks UTR context.
-
-    Some compact annotations, notably the Ensembl yeast cDNA/GTF pair, begin at
-    the start codon and end immediately after the stop codon. Start/stop
-    metaprofile methods then have no reads that can span either boundary. This
-    function preserves the annotated/spliced cDNA and adds only the missing
-    amount of genomic sequence at its two ends.
+    """Pad missing UTR context with genomic sequence at the transcript ends.
+    The yeast annotations can stop right at the CDS boundaries. Add only the
+    missing flank, keeping the spliced cDNA, so reads can span those boundaries.
     """
     def read_sequences(path: pathlib.Path) -> dict[str, str]:
         with path.open() as handle:
@@ -218,7 +214,7 @@ def write_terminal_flanked_gtf(
     original_rows: list[dict],
     flanked_rows: list[dict],
 ) -> None:
-    """Extend terminal exon boundaries to match the generated flanked FASTA."""
+    """Make the end exons agree with the padded FASTA."""
 
     flanked_by_transcript = {
         str(row["transcript"]): row

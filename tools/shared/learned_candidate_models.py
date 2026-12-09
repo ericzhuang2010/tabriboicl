@@ -5,7 +5,8 @@ import hashlib
 import numpy as np
 import pandas as pd
 
-OFFSET_PRIOR_HIERARCHY: tuple[tuple[str, ...], ...] = (
+# Try the most specific group first, then fall back to broader groups.
+OFFSET_PRIOR_HIERARCHY = (
     ("sample_id", "read_length"),
     ("study_id", "read_length"),
     ("organism", "nuclease", "library_method", "read_length"),
@@ -33,13 +34,9 @@ def normalize_candidate_probabilities(test: pd.DataFrame, raw_col: str = "p_raw"
 
 
 def offset_values(train: pd.DataFrame, test: pd.DataFrame) -> list[int]:
-    values = pd.concat(
-        [
-            train["candidate_offset"].astype(int),
-            test["candidate_offset"].astype(int),
-        ],
-        ignore_index=True,
-    )
+    train_offsets = train["candidate_offset"].astype(int)
+    test_offsets = test["candidate_offset"].astype(int)
+    values = pd.concat([train_offsets, test_offsets], ignore_index=True)
     return sorted(values.dropna().unique().tolist())
 
 
@@ -93,11 +90,10 @@ def estimate_offset_prior(
     work = test.reset_index(drop=True).copy()
     work["_row_index"] = np.arange(len(work))
     for key_cols_tuple in OFFSET_PRIOR_HIERARCHY:
-        key_cols = [
-            column
-            for column in key_cols_tuple
-            if column in positives.columns and column in work.columns
-        ]
+        key_cols = []
+        for col in key_cols_tuple:
+            if col in positives.columns and col in work.columns:
+                key_cols.append(col)
         if len(key_cols) != len(key_cols_tuple):
             continue
         table = offset_prior_table(positives, key_cols, offsets, smoothing)

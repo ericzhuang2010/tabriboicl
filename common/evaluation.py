@@ -122,16 +122,9 @@ def _unique_read_ids(read_ids: Iterable[object]) -> list[str]:
 
 
 def _true_rows(test: pd.DataFrame) -> pd.DataFrame:
-    return (
-        test[test["label"].eq(1)][["read_id", "candidate_offset", "candidate_frame"]]
-        .rename(
-            columns={
-                "candidate_offset": "true_offset",
-                "candidate_frame": "true_frame",
-            }
-        )
-        .drop_duplicates("read_id")
-    )
+    rows = test[test["label"].eq(1)][["read_id", "candidate_offset", "candidate_frame"]]
+    rows = rows.rename(columns={"candidate_offset": "true_offset", "candidate_frame": "true_frame"})
+    return rows.drop_duplicates("read_id")
 
 
 def _candidate_predictions(test: pd.DataFrame, predictions: pd.DataFrame) -> pd.DataFrame:
@@ -160,11 +153,9 @@ def _top_predicted_rows(pred_candidates: pd.DataFrame) -> pd.DataFrame:
 
 
 def _q_true(pred_candidates: pd.DataFrame) -> pd.DataFrame:
-    return (
-        pred_candidates[pred_candidates["label"].eq(1)][["read_id", "p_offset"]]
-        .rename(columns={"p_offset": "q_true"})
-        .drop_duplicates("read_id")
-    )
+    rows = pred_candidates[pred_candidates["label"].eq(1)][["read_id", "p_offset"]]
+    rows = rows.rename(columns={"p_offset": "q_true"})
+    return rows.drop_duplicates("read_id")
 
 
 def evaluate_candidate_predictions(

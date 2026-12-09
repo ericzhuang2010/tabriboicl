@@ -55,18 +55,19 @@ def make_model(model_name: str, seed: int):
     raise ValueError(f"unsupported model: {model_name}")
 
 
-def is_categorical_dtype(dtype: object) -> bool:
+def is_categorical_dtype(dtype):
     dtype_name = str(dtype)
     return dtype_name in {"object", "str", "string", "category"} or dtype_name.startswith("string")
 
 
 def prepare_pipeline(train: pd.DataFrame, feature_cols: list[str], model_name: str, seed: int) -> Pipeline:
-    categorical_cols = [
-        column
-        for column in feature_cols
-        if is_categorical_dtype(train[column].dtype)
-    ]
-    numeric_cols = [column for column in feature_cols if column not in categorical_cols]
+    categorical_cols = []
+    numeric_cols = []
+    for col in feature_cols:
+        if is_categorical_dtype(train[col].dtype):
+            categorical_cols.append(col)
+        else:
+            numeric_cols.append(col)
     preprocessor = ColumnTransformer(
         transformers=[
             ("cat", make_one_hot_encoder(), categorical_cols),
@@ -93,7 +94,7 @@ def clean_features(frame: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Train p-site offset prediction XGBoost/LightGBM/logistic comparators.")
+    parser = argparse.ArgumentParser(description="Run XGBoost, LightGBM, or logistic regression on candidate rows.")
     parser.add_argument("--train", type=pathlib.Path, required=True)
     parser.add_argument("--test", type=pathlib.Path, required=True)
     parser.add_argument("--output", type=pathlib.Path, required=True)
@@ -124,11 +125,8 @@ def main(argv: list[str] | None = None) -> int:
     out = test.copy()
     out["p_raw"] = pipeline.predict_proba(clean_features(out, feature_cols))[:, 1]
     out["p_offset"] = normalize_candidate_probabilities(out)
-    pred = (
-        out.sort_values(["read_id", "p_offset"], ascending=[True, False])
-        .groupby("read_id", as_index=False)
-        .head(1)
-    )
+    pred = out.sort_values(["read_id", "p_offset"], ascending=[True, False])
+    pred = pred.groupby("read_id", as_index=False).head(1)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     out[["read_id", "candidate_offset", "p_raw", "p_offset"]].to_parquet(args.output, index=False)

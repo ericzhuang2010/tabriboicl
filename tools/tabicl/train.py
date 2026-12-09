@@ -14,7 +14,7 @@ from tools.shared.learned_candidate_models import (
     score_candidate_probabilities,
 )
 
-def prepare_features(frame: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
+def prepare_features(frame, feature_cols):
     out = frame[feature_cols].copy()
     for column in out.columns:
         if out[column].dtype == "object":
@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"TabICL device: {device}")
 
     if args.kv_cache == "false":
-        kv_cache_arg: bool | str = False
+        kv_cache_arg = False
     elif args.kv_cache == "true":
         kv_cache_arg = True
     else:
@@ -85,11 +85,9 @@ def main(argv: list[str] | None = None) -> int:
         prior_power=args.offset_prior_power,
     )
 
-    pred = (
-        out.sort_values(["read_id", "p_offset"], ascending=[True, False])
-        .groupby("read_id", as_index=False)
-        .head(1)
-    )
+    # Highest score wins for each read.
+    pred = out.sort_values(["read_id", "p_offset"], ascending=[True, False])
+    pred = pred.groupby("read_id", as_index=False).head(1)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     out[["read_id", "candidate_offset", "p_raw", "offset_prior", "p_offset"]].to_parquet(args.output, index=False)

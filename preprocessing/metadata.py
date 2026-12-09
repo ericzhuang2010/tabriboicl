@@ -1,8 +1,5 @@
-"""Metadata maintenance helpers for the p-site offset prediction dataset.
-
-These commands are intentionally outside the routine benchmark workflows. The
-RunInfo fetch command contacts NCBI and should only be run when refreshing
-metadata manifests.
+"""Extra commands for refreshing metadata. fetch-runinfo downloads from NCBI;
+the normal benchmark run doesn't need it.
 """
 
 from __future__ import annotations
@@ -65,13 +62,13 @@ def extract_run_lists(runinfo_dir: pathlib.Path, outdir: pathlib.Path) -> int:
     return 0
 
 
-def read_runs(path: pathlib.Path) -> set[str]:
+def read_runs(path):
+    runs = set()
     with path.open(newline="") as handle:
-        return {
-            row["Run"].strip()
-            for row in csv.DictReader(handle)
-            if row.get("Run", "").startswith("SRR")
-        }
+        for row in csv.DictReader(handle):
+            if row.get("Run", "").startswith("SRR"):
+                runs.add(row["Run"].strip())
+    return runs
 
 
 def build_accession_run_list(accessions: pathlib.Path, runinfo_dir: pathlib.Path, output: pathlib.Path) -> int:

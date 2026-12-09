@@ -26,11 +26,11 @@ def estimate_offset_by_length(
     if missing:
         raise ValueError(f"missing required columns: {missing}")
 
-    return (
-        train_landmark_reads.groupby(read_length_col)[silver_offset_col]
-        .agg(lambda s: int(s.value_counts().idxmax()))
-        .to_dict()
-    )
+    offsets = {}
+    for length, group in train_landmark_reads.groupby(read_length_col):
+        counts = group[silver_offset_col].value_counts()
+        offsets[length] = int(counts.idxmax())
+    return offsets
 
 
 def apply_read_length_offsets(

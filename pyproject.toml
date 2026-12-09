@@ -21,7 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 predictor = ["tabicl", "torch"]
 comparators = ["xgboost", "lightgbm"]
-# PSite's compatibility adapter imports seaborn even when QC plots are disabled.
+# PSite still imports seaborn when QC plots are off.
 external = [
   "gffutils",
   "pybedtools",

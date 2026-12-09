@@ -1,4 +1,4 @@
-"""Shared command interface for candidate preparation, prediction, and evaluation."""
+"""Commands for preparing reads, running models, and checking predictions."""
 from __future__ import annotations
 
 import argparse
@@ -16,12 +16,15 @@ COMMANDS = {
 }
 
 
-def predict(argv: list[str]) -> int:
+def predict(argv):
     registry = load_predictor_registry()
-    models = [name for name, record in registry.items() if "python_module" in record]
+    models = []
+    for name, record in registry.items():
+        if "python_module" in record:
+            models.append(name)
     parser = argparse.ArgumentParser(
         prog="tabriboicl predict", add_help=False, allow_abbrev=False,
-        description="Choose a candidate-table predictor; remaining arguments go to that predictor.",
+        description="Choose a model. The other arguments are passed to its script.",
     )
     parser.add_argument("--model", choices=["tabriboicl", *models, "logreg"], default="tabriboicl")
     args, remaining = parser.parse_known_args(argv)
@@ -45,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     for command, (_, help_text) in COMMANDS.items():
         subparsers.add_parser(command, add_help=False, help=help_text)
     subparsers.add_parser("predict", add_help=False, help="Run TabRiboICL or a learned/fitted comparator")
-    # Each implementation owns its options and help; import only the requested route.
+    # Let the individual scripts parse the rest of the arguments.
     args = parser.parse_args(argv[:1])
     if args.command == "predict":
         return predict(argv[1:])

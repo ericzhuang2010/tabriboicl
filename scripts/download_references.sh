@@ -34,7 +34,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ "$YES" -ne 1 ]]; then
-  printf 'Refusing reference download without explicit approval. Re-run with --yes only after approval.\n' >&2
+  printf 'Add --yes to download the reference files.\n' >&2
   exit 3
 fi
 

@@ -35,10 +35,6 @@ def normalize_max_reads(max_reads: int | str | None) -> int | None:
     return int(max_reads)
 
 
-def _read_ids_from_iterable(read_ids: Iterable[object]) -> set[str]:
-    return {str(read_id) for read_id in read_ids}
-
-
 def select_read_ids(
     frame: pd.DataFrame,
     max_reads: int | str | None,
@@ -65,7 +61,7 @@ def filter_read_groups(
 ) -> pd.DataFrame:
     if read_id_column not in frame.columns:
         raise ValueError(f"frame is missing required column: {read_id_column}")
-    keep = _read_ids_from_iterable(read_ids)
+    keep = {str(read_id) for read_id in read_ids}
     return frame[frame[read_id_column].astype(str).isin(keep)].copy()
 
 
@@ -125,7 +121,7 @@ def assert_prediction_read_set_matches_target(
     if read_id_column not in predictions.columns:
         raise ValueError(f"predictions are missing required column: {read_id_column}")
     predicted = set(predictions[read_id_column].astype(str).unique())
-    target = _read_ids_from_iterable(target_read_ids)
+    target = {str(read_id) for read_id in target_read_ids}
     missing = sorted(target - predicted)
     extra = sorted(predicted - target)
     if missing or extra:

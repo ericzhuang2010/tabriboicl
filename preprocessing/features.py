@@ -17,19 +17,14 @@ import pysam
 from Bio.Seq import Seq
 
 
-# P-site offset extraction turns each aligned ribosome-profiling read into a small set of
-# possible P-site offsets. The default offset window is intentionally broad:
-# downstream models decide which offset looks most plausible for a read.
+# Try offsets 8-20 for each read; the model picks one later.
 DEFAULT_OFFSETS = tuple(range(8, 21))
 
-# Missing integer annotations are stored as -1 so the Parquet columns can keep
-# fixed integer types. Empty strings play the same role for string annotations.
+# Missing values: -1 for integers, "" for strings.
 MISSING_INT = -1
 
 
-# Candidate rows are the model-facing table: one row per read-offset candidate.
-# Keep this order in sync with CANDIDATE_SCHEMA so DataFrame construction writes
-# stable Parquet columns.
+# One row per possible offset. Order must match CANDIDATE_SCHEMA below.
 CANDIDATE_COLUMNS = [
     "read_id",  # Sample-prefixed read name; unique within the emitted dataset.
     "sample_id",  # Sample/run identifier copied from the metadata table.
@@ -71,8 +66,7 @@ CANDIDATE_COLUMNS = [
 ]
 
 
-# Read rows are the compact per-read table. They are written for every usable
-# read, even when candidate rows are not written in "labeled" output mode.
+# The reads table also keeps reads without labels.
 READ_COLUMNS = [
     "read_id",  # Unique read key: "{sample_id}|{BAM query_name}".
     "sample_id",  # SRA run ID, for example SRR1039768.
@@ -96,8 +90,7 @@ READ_COLUMNS = [
 ]
 
 
-# Explicit schemas keep Parquet types small and predictable across samples.
-# This matters because the per-sample files are later concatenated directly.
+# All samples need the same Parquet types so they can be combined.
 CANDIDATE_SCHEMA = pa.schema(
     [
         ("read_id", pa.string()),
@@ -141,7 +134,6 @@ CANDIDATE_SCHEMA = pa.schema(
 )
 
 
-# The read table stores only read-level metadata plus the silver landmark label.
 READ_SCHEMA = pa.schema(
     [
         ("read_id", pa.string()),
@@ -169,7 +161,7 @@ READ_SCHEMA = pa.schema(
 
 @dataclasses.dataclass(frozen=True)
 class SampleContext:
-    """Metadata attached to every row emitted for one SRA run."""
+    """Sample info copied into the output rows."""
 
     sample_id: str
     organism: str
@@ -191,12 +183,7 @@ class CdsSegment:
 
 @dataclasses.dataclass
 class TranscriptModel:
-    """CDS-only transcript model used for coordinate and frame annotation.
-
-    GTF stores CDS features as genomic segments. This class keeps those segments
-    in transcript order so a genomic coordinate can be converted into a CDS
-    coordinate, regardless of transcript strand.
-    """
+    """CDS segments in transcript order, for converting genome positions."""
 
     transcript_id: str
     gene_id: str
@@ -206,16 +193,13 @@ class TranscriptModel:
     segments: list[CdsSegment]
 
     def __post_init__(self) -> None:
-        # Transcript order is genomic ascending on the plus strand and genomic
-        # descending on the minus strand.
+        # Minus-strand transcripts run in the other direction.
         if self.strand == "+":
             self.segments.sort(key=lambda segment: segment.start)
         else:
             self.segments.sort(key=lambda segment: segment.start, reverse=True)
 
-        # prefix_lengths[i] is the CDS length before segment i in transcript
-        # orientation. It lets pos_to_cds_coord return a transcript-relative
-        # coordinate without flattening the whole CDS into per-base arrays.
+        # CDS bases before each segment.
         self.prefix_lengths: list[int] = []
         total = 0
         for segment in self.segments:
@@ -333,12 +317,7 @@ class CdsIndex:
 
 
 class PositionCountIndex:
-    """Fast range counter for sparse genomic positions.
-
-    Used for 5-prime and 3-prime read-end densities. Instead of scanning every
-    observed read end for every candidate P-site, this stores sorted end
-    positions and prefix sums per contig.
-    """
+    """Prefix sums for counting read ends in a window."""
 
     def __init__(self, counter_by_contig: dict[str, Counter[int]]):
         self.positions: dict[str, np.ndarray] = {}
@@ -346,11 +325,6 @@ class PositionCountIndex:
         for contig, counter in counter_by_contig.items():
             if not counter:
                 continue
-            # Example:
-            #   counter: {100: 3, 105: 1, 120: 7}
-            #   positions: [100, 105, 120]
-            #   prefix: [0, 3, 4, 11]
-            # Then query(100, 121) is prefix[3] - prefix[0] == 11.
             positions = np.fromiter(sorted(counter), dtype=np.int64)
             counts = np.fromiter((counter[int(pos)] for pos in positions), dtype=np.int64)
             self.positions[contig] = positions
@@ -369,11 +343,8 @@ class PositionCountIndex:
 
 
 class CoverageIndex:
-    """Fast mean-coverage lookup for read-alignment intervals.
-
-    The input is a difference array per contig: +1 at each read start and -1 at
-    each read end. This class converts those sparse change points into coverage
-    integrals, so mean coverage over any window is an O(log n) query.
+    """Coverage from +1 at each read start and -1 at each read end.
+    Store the running area too, to get window averages quickly.
     """
 
     def __init__(self, diff_by_contig: dict[str, Counter[int]]):
@@ -390,9 +361,7 @@ class CoverageIndex:
             current = 0
             previous = 0
             for pos in sorted(diff):
-                # Between two breakpoints, coverage is constant. Accumulate the
-                # area under the coverage curve before applying the change at
-                # the new breakpoint.
+                # Add the area up to this position, then change the coverage.
                 if pos > previous:
                     total += current * (pos - previous)
                 current += diff[pos]
@@ -463,8 +432,7 @@ def parse_cds_index(gtf_path: pathlib.Path) -> CdsIndex:
             # half-open convention used by pysam and the rest of this module.
             row["segments"].append(CdsSegment(int(fields[3]) - 1, int(fields[4])))
 
-    # Build one transcript model per transcript_id. The model constructor sorts
-    # each transcript's segments in transcript orientation.
+    # TranscriptModel sorts the segments by strand.
     models = [
         TranscriptModel(
             transcript_id=str(row["transcript_id"]),
@@ -598,8 +566,7 @@ def oriented_sequence(
     seq = left_pad + fasta.fetch(contig, fetch_start, fetch_end).upper() + right_pad
     if len(seq) < length:
         seq += "N" * (length - len(seq))
-    # Feature strings are oriented relative to the read/candidate strand. A
-    # minus-strand candidate therefore sees reverse-complemented sequence.
+    # Reverse complement for minus-strand reads.
     if strand == "-":
         seq = str(Seq(seq).reverse_complement())
     return seq
@@ -647,9 +614,7 @@ def reference_pos_for_candidate(read: pysam.AlignedSegment, offset: int) -> int:
         five_prime_pos, _, strand = five_three_prime_positions(read)
         return five_prime_pos + offset if strand == "+" else five_prime_pos - offset
 
-    # Use the read CIGAR to map query coordinates to reference coordinates. This
-    # preserves candidate positions across indels instead of assuming a perfect
-    # ungapped alignment.
+    # Follow the CIGAR so indels don't shift the candidate position.
     query_to_ref = {
         query_pos: ref_pos
         for query_pos, ref_pos in read.get_aligned_pairs(matches_only=False)
@@ -665,8 +630,7 @@ def reference_pos_for_candidate(read: pysam.AlignedSegment, offset: int) -> int:
     if ref_pos is not None:
         return int(ref_pos)
 
-    # If the exact query base is an insertion/soft-clipped base with no reference
-    # coordinate, walk outward to the nearest aligned query base.
+    # Inserted/clipped bases: use the nearest base that actually aligned.
     for step in range(1, query_len + 1):
         next_qpos = qpos + direction * step
         if 0 <= next_qpos < query_len and query_to_ref.get(next_qpos) is not None:
@@ -675,8 +639,7 @@ def reference_pos_for_candidate(read: pysam.AlignedSegment, offset: int) -> int:
         if 0 <= previous_qpos < query_len and query_to_ref.get(previous_qpos) is not None:
             return int(query_to_ref[previous_qpos])
 
-    # Extremely defensive fallback for unusual reads with no usable aligned
-    # pairs after pysam inference.
+    # Fallback if no aligned pairs were usable.
     five_prime_pos, _, strand = five_three_prime_positions(read)
     return five_prime_pos + offset if strand == "+" else five_prime_pos - offset
 
@@ -726,7 +689,7 @@ def build_density_indexes(
 
 
 class ParquetSink:
-    """Buffered Parquet writer with fixed schema and chunked flushing."""
+    """Write rows in batches so they don't all sit in memory."""
 
     def __init__(self, path: pathlib.Path, schema: pa.Schema, columns: list[str]):
         self.path = path
@@ -738,7 +701,6 @@ class ParquetSink:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def append(self, rows: Iterable[dict[str, object]]) -> None:
-        """Append rows to the in-memory buffer and flush large batches."""
 
         for row in rows:
             self.rows.append(row)
@@ -746,7 +708,6 @@ class ParquetSink:
             self.flush()
 
     def flush(self) -> None:
-        """Write buffered rows to the Parquet stream."""
 
         if not self.rows:
             return
@@ -792,12 +753,10 @@ def candidate_rows_for_read(
     read_length = read.query_length or read.infer_query_length() or read.query_alignment_length
     read_id = f"{context.sample_id}|{read.query_name}"
 
-    # The read-end frames are features for downstream models. They are not the
-    # labels; labels are assigned only from candidate offsets that hit landmarks.
+    # Frames are features. Labels come from offsets that hit CDS landmarks.
     five_prime_annotation = cds_index.best_annotation(contig, five_prime_pos)
     three_prime_annotation = cds_index.best_annotation(contig, three_prime_pos)
 
-    # Shared read-level fields copied into every candidate row for this read.
     row_base = {
         "read_id": read_id,
         "sample_id": context.sample_id,
@@ -908,8 +867,6 @@ def candidate_rows_for_read(
         silver_offset = MISSING_INT
         silver_landmark = ""
 
-    # The read table is useful for summaries and grouping even when candidate
-    # rows are filtered by output mode.
     read_row = {
         **row_base,
         "silver_offset": int(silver_offset),
@@ -937,13 +894,11 @@ def extract_sample(
     fasta_path = ref_dir / "genome.fa"
     ensure_fasta_index(fasta_path)
 
-    # Reference annotation and sequence are sample-specific through ref_key
-    # because the current p-site offset prediction set mixes Drosophila and yeast runs.
+    # ref_key chooses fly or yeast references for this sample.
     cds_index = parse_cds_index(gtf_path)
     fasta = pysam.FastaFile(str(fasta_path))
 
-    # First BAM pass: build coverage and read-end density indexes. The second
-    # pass can then query these indexes cheaply for every candidate offset.
+    # First pass for coverage; second pass for candidate features.
     coverage_index, five_prime_index, three_prime_index, density_reads = build_density_indexes(
         bam_path,
         min_mapq,
@@ -958,8 +913,7 @@ def extract_sample(
     )
     read_path = table_dir / "reads_by_sample" / f"{context.sample_id}.reads.parquet"
 
-    # output_mode controls only candidate-row sinks. The read table is always
-    # written because it is compact and useful for diagnostics.
+    # Always write the reads table, even in labeled-only mode.
     candidate_sink = (
         ParquetSink(candidate_path, CANDIDATE_SCHEMA, CANDIDATE_COLUMNS)
         if output_mode in {"all", "both"}
@@ -1071,7 +1025,6 @@ def combine_parquet_files(paths: list[pathlib.Path], output_path: pathlib.Path) 
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point for batch p-site offset prediction feature extraction."""
 
     parser = argparse.ArgumentParser(
         description="Extract p-site offset candidate features from aligned BAMs."
@@ -1103,8 +1056,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    # Build one SampleContext per table row before touching BAMs, so metadata
-    # fallback/inference is handled consistently across samples.
+    # Sort out sample metadata before reading the BAM files.
     sample_rows = read_sample_table(args.sample_table)
     contexts = sample_contexts(sample_rows, load_runinfo(args.metadata_dir))
     offsets = parse_offsets(args.offsets)

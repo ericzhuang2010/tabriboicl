@@ -50,7 +50,7 @@ if [[ -z "$RUN_LIST" ]]; then
 fi
 
 if [[ "$YES" -ne 1 ]]; then
-  printf 'Refusing bulk download without explicit approval. Re-run with --yes only after approval.\n' >&2
+  printf 'Add --yes to download the runs in this list.\n' >&2
   exit 3
 fi
 

@@ -49,11 +49,11 @@ def write_csv(frame: pd.DataFrame, path: Path) -> None:
     print(f"wrote {path}")
 
 
-def truthy(value: object) -> bool:
+def truthy(value):
     return str(value).strip().lower() in {"1", "true", "yes", "y"}
 
 
-def split_list(value: object, default: tuple[str, ...] = ()) -> tuple[str, ...]:
+def split_list(value, default=()):
     text = str(value or "").replace(",", " ").replace(";", " ")
     items = tuple(item.strip() for item in text.split() if item.strip())
     return items or default
@@ -168,11 +168,11 @@ def model_dir_name(model_family: str, train_spec: str) -> str:
 
 def learned_model_names(train_specs: str) -> set[str]:
     specs = [normalize_train_spec(spec) for spec in split_list(train_specs, ("all",))]
-    return {
-        model_dir_name(model_family, spec)
-        for model_family in LEARNED_MODEL_FAMILIES
-        for spec in specs
-    }
+    names = set()
+    for model_family in LEARNED_MODEL_FAMILIES:
+        for spec in specs:
+            names.add(model_dir_name(model_family, spec))
+    return names
 
 
 def configured_algorithm_names(configs: list[ExperimentConfig]) -> set[str]:

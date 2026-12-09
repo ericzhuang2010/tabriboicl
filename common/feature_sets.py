@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-FEATURE_SETS: dict[str, list[str]] = {
+FEATURE_SETS = {
     "full": [
         "candidate_offset",
         "read_length",
@@ -49,16 +49,12 @@ FEATURE_SETS: dict[str, list[str]] = {
 }
 
 
-def select_feature_columns(
-    train_columns: set[str],
-    test_columns: set[str],
-    feature_set: str,
-) -> list[str]:
+def select_feature_columns(train_columns, test_columns, feature_set):
     if feature_set not in FEATURE_SETS:
         valid = ", ".join(sorted(FEATURE_SETS))
         raise ValueError(f"unknown feature set '{feature_set}'. Valid feature sets: {valid}")
-    return [
-        column
-        for column in FEATURE_SETS[feature_set]
-        if column in train_columns and column in test_columns
-    ]
+    cols = []
+    for col in FEATURE_SETS[feature_set]:
+        if col in train_columns and col in test_columns:
+            cols.append(col)
+    return cols

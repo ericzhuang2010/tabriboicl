@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create the benchmark directory layout without downloading any data."""
+"""Make the data folders and copy in the starting config files."""
 from __future__ import annotations
 
 import argparse

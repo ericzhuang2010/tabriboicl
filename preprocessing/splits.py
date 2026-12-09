@@ -11,7 +11,7 @@ import pandas as pd
 DEFAULT_HOLDOUT_COLUMNS = ("study_id", "nuclease", "organism")
 
 
-def slugify(value: object) -> str:
+def slugify(value):
     text = str(value).strip().lower()
     text = re.sub(r"[^a-z0-9._-]+", "_", text)
     return text.strip("_") or "missing"
@@ -110,7 +110,9 @@ def deterministic_group_split(
     for _group_value, group in grouped_reads.groupby(group_col, dropna=False):
         read_ids = sorted(group["read_id"].astype(str).unique())
         ranked = sorted(read_ids, key=lambda read_id: stable_score(read_id, seed))
-        test_n = max(1, int(round(len(ranked) * test_frac))) if len(ranked) > 1 else 1
+        test_n = 1
+        if len(ranked) > 1:
+            test_n = max(1, int(round(len(ranked) * test_frac)))
         test_set = set(ranked[:test_n])
         train_set = set(ranked[test_n:])
         if not train_set and len(test_set) > 1:
@@ -131,7 +133,7 @@ def create_splits(
     test_frac: float,
     seed: int,
 ) -> pd.DataFrame:
-    manifests: list[dict[str, object]] = []
+    manifests = []
 
     train_ids, test_ids = deterministic_group_split(
         candidates,
@@ -184,7 +186,7 @@ def create_splits(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Create p-site offset prediction train/test Parquet splits.")
+    parser = argparse.ArgumentParser(description="Split candidate tables into train and test files.")
     parser.add_argument(
         "--candidates",
         type=pathlib.Path,
